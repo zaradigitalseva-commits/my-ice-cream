@@ -85,7 +85,6 @@ export default function ShopPage() {
   const [activeShopSection, setActiveShopSection] = useState<"profile" | "payments" | "products" | "myProducts" | "promotion" | "qr" | "">("");
   const [paymentHistory, setPaymentHistory] = useState<SubscriptionPayment[]>([]);
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
-  const [whatsAppUrl, setWhatsAppUrl] = useState("");
   const [pendingPayment, setPendingPayment] = useState(false);
   const [productsRefreshing, setProductsRefreshing] = useState(false);
   const [productRefreshMessage, setProductRefreshMessage] = useState("");
@@ -300,7 +299,7 @@ export default function ShopPage() {
       setWalkInCustomerName(customerDisplayName);
       setCustomer({
         id: digits, phone: digits,
-        uid: String(profile.uid || matchedOrder?.customerUid || ""),
+        uid: profile.registered === true ? String(profile.uid || matchedOrder?.customerUid || "") : "",
         name: customerDisplayName,
         email: String(profile.email || matchedOrder?.customerEmail || ""),
         registered: Boolean(profile.registered),
