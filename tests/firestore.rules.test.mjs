@@ -158,10 +158,10 @@ test("a shop owner cannot change admin-controlled shop status", async () => {
 });
 
 
-test("a customer can submit a UPI order with a valid payment UTR while it remains unpaid", async () => {
+test("a customer can submit a cash order while it remains unpaid", async () => {
   await seed();
   const db = testEnv.authenticatedContext("customer-1", { email: "customer@example.com", email_verified: true }).firestore();
-  await assertSucceeds(setDoc(doc(db, "orders/upi-order"), {
+  await assertSucceeds(setDoc(doc(db, "orders/cash-order"), {
     shopId: "shop1",
     shopName: "Test Ice Cream",
     deliveryFee: 0,
@@ -176,7 +176,8 @@ test("a customer can submit a UPI order with a valid payment UTR while it remain
     total: 30,
     status: "placed",
     paymentStatus: "unpaid",
-    paymentUtr: "123456789012",
+    paymentMethod: "cash",
+    paymentUtr: "",
     createdAt: new Date(),
   }));
 });
