@@ -118,6 +118,37 @@ test("a live shop owner can read and create a valid product", async () => {
   }));
 });
 
+test("a shop owner can add a private walk-in customer and create a bill without a Google customer account", async () => {
+  await seed();
+  const ownerDb = testEnv.authenticatedContext("owner-1").firestore();
+  await assertSucceeds(setDoc(doc(ownerDb, "shops/shop1/customers/9000000003"), {
+    shopId: "shop1",
+    ownerUid: "owner-1",
+    phone: "9000000003",
+    name: "",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+  await assertSucceeds(setDoc(doc(ownerDb, "sales/walk-in-sale"), {
+    shopId: "shop1",
+    shopName: "Test Ice Cream",
+    ownerUid: "owner-1",
+    customerUid: "",
+    customerPhone: "9000000003",
+    customerName: "",
+    items: [{ productId: "product1", name: "Butter Scotch", quantity: 1, price: 30 }],
+    subtotal: 30,
+    discount: 0,
+    discountType: "amount",
+    total: 30,
+    paymentStatus: "paid",
+    createdAt: new Date(),
+  }));
+  const otherDb = testEnv.authenticatedContext("someone-else").firestore();
+  await assertFails(getDoc(doc(otherDb, "shops/shop1/customers/9000000003")));
+  await assertFails(getDoc(doc(otherDb, "sales/walk-in-sale")));
+});
+
 test("a shop owner cannot change admin-controlled shop status", async () => {
   await seed();
   const db = testEnv.authenticatedContext("owner-1").firestore();
@@ -127,10 +158,10 @@ test("a shop owner cannot change admin-controlled shop status", async () => {
 });
 
 
-test("a customer can submit a UPI order with a valid payment UTR while it remains unpaid", async () => {
+test("a customer can submit a cash order while it remains unpaid", async () => {
   await seed();
-  const db = testEnv.authenticatedContext("customer-1").firestore();
-  await assertSucceeds(setDoc(doc(db, "orders/upi-order"), {
+  const db = testEnv.authenticatedContext("customer-1", { email: "customer@example.com", email_verified: true }).firestore();
+  await assertSucceeds(setDoc(doc(db, "orders/cash-order"), {
     shopId: "shop1",
     shopName: "Test Ice Cream",
     deliveryFee: 0,
@@ -145,7 +176,8 @@ test("a customer can submit a UPI order with a valid payment UTR while it remain
     total: 30,
     status: "placed",
     paymentStatus: "unpaid",
-    paymentUtr: "123456789012",
+    paymentMethod: "cash",
+    paymentUtr: "",
     createdAt: new Date(),
   }));
 });

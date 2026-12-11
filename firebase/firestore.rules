@@ -376,6 +376,33 @@ service cloud.firestore {
         && request.resource.data.registered == true;
       allow delete: if isAdmin();
     }
+    // Private customer directory for walk-in customers who do not have a Google account.
+    // Each shop owner can access only their own shop phone-number records.
+    match /shops/{shopId}/customers/{phoneNumber} {
+      allow read: if signedIn() && ownsShop(shopId);
+      allow create: if signedIn()
+        && ownsShop(shopId)
+        && phoneNumber.matches('^[0-9]{10}$')
+        && request.resource.data.keys().hasOnly(["shopId", "ownerUid", "phone", "name", "createdAt", "updatedAt"])
+        && request.resource.data.shopId == shopId
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.phone == phoneNumber
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+      allow update: if signedIn()
+        && ownsShop(shopId)
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.shopId == resource.data.shopId
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.phone == resource.data.phone
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "updatedAt"])
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if isAdmin();
+    }
     match /sales/{saleId} {
       allow read: if isAdmin()
         || (signedIn() && resource.data.customerUid == request.auth.uid)
@@ -394,10 +421,20 @@ service cloud.firestore {
         && request.resource.data.customerPhone is string
         && request.resource.data.customerPhone.matches('^[0-9]{10}$')
         && request.resource.data.customerUid is string
-        && request.resource.data.customerUid.size() > 0
-        && exists(/databases/$(database)/documents/customers/$(request.resource.data.customerPhone))
-        && get(/databases/$(database)/documents/customers/$(request.resource.data.customerPhone)).data.uid == request.resource.data.customerUid
-        && get(/databases/$(database)/documents/customers/$(request.resource.data.customerPhone)).data.registered == true
+        && (
+          (
+            request.resource.data.customerUid.size() > 0
+            && exists(/databases/$(database)/documents/customers/$(request.resource.data.customerPhone))
+            && get(/databases/$(database)/documents/customers/$(request.resource.data.customerPhone)).data.uid == request.resource.data.customerUid
+            && get(/databases/$(database)/documents/customers/$(request.resource.data.customerPhone)).data.registered == true
+          )
+          || (
+            request.resource.data.customerUid == ""
+            && exists(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/customers/$(request.resource.data.customerPhone))
+            && get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/customers/$(request.resource.data.customerPhone)).data.ownerUid == request.auth.uid
+            && get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/customers/$(request.resource.data.customerPhone)).data.phone == request.resource.data.customerPhone
+          )
+        )
         && request.resource.data.shopName is string
         && request.resource.data.customerName is string
         && validSaleItems(request.resource.data.shopId, request.resource.data.items)
