@@ -295,6 +295,11 @@ export default function AdminPage() {
       const productSnap = await getDocs(collection(firestore, "shops", shop.id, "products"));
       await deleteInChunks(productSnap.docs.map((item) => item.ref));
 
+      // Firestore does not cascade-delete subcollections when a parent shop is removed.
+      // Remove this shop's Admin notices explicitly before deleting the shop document.
+      const shopNoticeSnap = await getDocs(collection(firestore, "shops", shop.id, "adminNotices"));
+      await deleteInChunks(shopNoticeSnap.docs.map((item) => item.ref));
+
       const relatedCollections = ["orders", "sales", "subscriptionPayments", "utrReservations", "notifications"] as const;
       for (const collectionName of relatedCollections) {
         const related = await getDocs(query(collection(firestore, collectionName), where("shopId", "==", shop.id)));
