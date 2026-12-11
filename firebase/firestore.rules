@@ -377,7 +377,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     // Private customer directory for walk-in customers who do not have a Google account.
-    // Each shop owner can access only their own shop's phone-number records.
+    // Each shop owner can access only their own shop phone-number records.
     match /shops/{shopId}/customers/{phoneNumber} {
       allow read: if signedIn() && ownsShop(shopId);
       allow create: if signedIn()
@@ -763,7 +763,6 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp;
       allow delete: if isAdmin();
     }
-
     match /sales/{saleId} {
       allow read: if isAdmin()
         || (signedIn() && resource.data.customerUid == request.auth.uid)
