@@ -16,6 +16,17 @@ type Product = { id: string; name?: string; description?: string; price?: number
 type SubscriptionPayment = { id: string; amount?: number; paymentType?: string; utr?: string; status?: string; createdAt?: { toDate?: () => Date } };
 type ShopAdminNotice = { id: string; title?: string; body?: string; createdAt?: { toDate?: () => Date } };
 
+function localBillDateKey(order: CustomerOrder) {
+  const date = order.createdAt?.toDate?.();
+  if (!date || Number.isNaN(date.getTime())) return "unknown-date";
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+}
+function localBillDateLabel(key: string) {
+  if (key === "unknown-date") return "तारीख उपलब्ध नहीं";
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("hi-IN", { day: "numeric", month: "long", year: "numeric" });
+}
+
 export default function ShopPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -59,6 +70,8 @@ export default function ShopPage() {
   const [paymentError, setPaymentError] = useState("");
   const [adminUpiQr, setAdminUpiQr] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [walkInCustomerName, setWalkInCustomerName] = useState("");
+  const [selectedBillDates, setSelectedBillDates] = useState<string[]>([]);
   const [customerLoading, setCustomerLoading] = useState(false);
   const [customerBusy, setCustomerBusy] = useState(false);
   const [customerMessage, setCustomerMessage] = useState("");
@@ -261,45 +274,83 @@ export default function ShopPage() {
 
   async function searchCustomer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!db || !shop) return;
+    if (!db || !shop || !user) return;
     const digits = customerPhone.replace(/\D/g, "");
     if (!/^\d{10}$/.test(digits)) { setCustomerMessage("कृपया 10 अंकों का मोबाइल नंबर दर्ज करें।"); return; }
-    setCustomerLoading(true); setCustomerMessage(""); setCustomer(null); setCustomerOrders([]); setCustomerFound(false); setSaleQty({}); setWhatsAppUrl("");
+    setCustomerLoading(true); setCustomerMessage(""); setCustomer(null); setCustomerOrders([]); setCustomerFound(false); setSaleQty({}); setSelectedBillDates([]);
     try {
-      // A customer only needs Google Login plus the phone number entered at checkout.
-      // Do not require a separate customer-profile registration before the shop can find orders.
-      const [customerSnap, salesResult] = await Promise.all([
+      const [customerSnap, salesResult, shopCustomerSnap] = await Promise.all([
         getDoc(doc(db, "customers", digits)).catch(() => null),
-        getDocs(query(collection(db, "sales"), where("shopId", "==", shop.id), where("ownerUid", "==", user?.uid || ""), where("customerPhone", "==", digits))),
+        getDocs(query(collection(db, "sales"), where("shopId", "==", shop.id), where("ownerUid", "==", user.uid), where("customerPhone", "==", digits))),
+        getDoc(doc(db, "shops", shop.id, "customers", digits)),
       ]);
       const profile: Record<string, unknown> = customerSnap?.exists() ? customerSnap.data() : {};
-      // Online orders are already loaded for this authenticated shop only.
-      // Combine them with this shop's counter-sale bills for the phone search.
+      const shopProfile: Record<string, unknown> = shopCustomerSnap.exists() ? shopCustomerSnap.data() : {};
       const saleRows = salesResult.docs.map(d => ({ id: d.id, ...d.data(), orderType: "sale" as const } as CustomerOrder));
       const onlineRows = orders
         .filter(order => (order.customerPhone || "").replace(/\D/g, "") === digits)
         .map(order => ({ ...order, orderType: "online" as const } as CustomerOrder));
       const matchedOrder = onlineRows[0] || saleRows[0];
-      if (!matchedOrder) {
-        setCustomerMessage("इस मोबाइल नंबर से इस दुकान पर अभी कोई ऑर्डर या खरीदारी नहीं मिली।");
-        return;
+      const customerDisplayName = String(shopProfile.name || profile.name || matchedOrder?.customerName || "");
+      if (!shopCustomerSnap.exists()) {
+        await setDoc(doc(db, "shops", shop.id, "customers", digits), {
+          shopId: shop.id, ownerUid: user.uid, phone: digits, name: customerDisplayName, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        });
       }
-      const customerUid = String(profile.uid || matchedOrder?.customerUid || "");
-      const customerEmail = String(profile.email || matchedOrder?.customerEmail || "");
-      const customerDisplayName = String(profile.name || matchedOrder?.customerName || "");
+      setWalkInCustomerName(customerDisplayName);
       setCustomer({
-        id: digits,
-        phone: digits,
-        uid: customerUid,
+        id: digits, phone: digits,
+        uid: String(profile.uid || matchedOrder?.customerUid || ""),
         name: customerDisplayName,
-        email: customerEmail,
+        email: String(profile.email || matchedOrder?.customerEmail || ""),
         registered: Boolean(profile.registered),
       });
       setCustomerFound(true);
       setCustomerOrders([...saleRows, ...onlineRows].sort((x,y)=>(y.createdAt?.toDate?.().getTime()||0)-(x.createdAt?.toDate?.().getTime()||0)));
-      setCustomerMessage("ग्राहक मिल गया। अब इस दुकान की खरीदारी और बिल देख सकते हैं।");
+      setCustomerMessage(matchedOrder
+        ? "ग्राहक मिल गया। इस दुकान की पूरी खरीदारी हिस्ट्री नीचे है।"
+        : "ग्राहक इस दुकान में जुड़ गया। अब आप पहली खरीदारी का बिल बना सकते हैं।");
     } catch (e) { setCustomerMessage(e instanceof Error ? e.message : "ग्राहक की जानकारी नहीं मिल सकी।"); }
     finally { setCustomerLoading(false); }
+  }
+
+  async function saveWalkInCustomerName() {
+    if (!db || !shop || !user || !customer) return;
+    setCustomerBusy(true); setCustomerMessage("");
+    try {
+      const cleanName = walkInCustomerName.trim().slice(0, 120);
+      await setDoc(doc(db, "shops", shop.id, "customers", customer.phone), {
+        shopId: shop.id, ownerUid: user.uid, phone: customer.phone, name: cleanName, updatedAt: serverTimestamp(),
+      }, { merge: true });
+      setCustomer({ ...customer, name: cleanName });
+      setCustomerMessage("ग्राहक का नाम सेव हो गया।");
+    } catch (e) { setCustomerMessage(e instanceof Error ? e.message : "ग्राहक का नाम सेव नहीं हुआ।"); }
+    finally { setCustomerBusy(false); }
+  }
+
+  function sendSelectedBillsOnWhatsApp() {
+    if (!customer || !shop || selectedBillDates.length === 0) {
+      setCustomerMessage("WhatsApp पर भेजने के लिए कम-से-कम एक तारीख पर टिक लगाएँ.");
+      return;
+    }
+    const chosenGroups = customerOrderGroups.filter(([dateKey]) => selectedBillDates.includes(dateKey));
+    if (!chosenGroups.length) return;
+    const sections = chosenGroups.map(([dateKey, rows]) => {
+      const bills = rows.map((order, index) => {
+        const lines = (order.items || []).map(item => item.name + " × " + item.quantity + (typeof item.price === "number" ? " = ₹" + (item.price * item.quantity).toFixed(2) : "")).join("\n");
+        return (rows.length > 1 ? "\nबिल " + (index + 1) + "\n" : "") +
+          (lines || "ऑर्डर विवरण") + "\nकुल: ₹" + Number(order.total || 0).toFixed(2) +
+          "\nपेमेंट: " + (order.paymentStatus === "paid" ? "Paid" : "Unpaid") +
+          (order.status ? "\nस्थिति: " + order.status : "") + "\nBill ID: " + order.id;
+      }).join("\n\n");
+      return "📅 " + localBillDateLabel(dateKey) + "\n" + bills;
+    });
+    const message = "🍦 MY ICE CREAM BILL\nदुकान: " + (shop.name || shop.shopName || "Shop") +
+      "\nग्राहक: " + (customer.name || customer.phone) + "\nमोबाइल: " + customer.phone +
+      "\n\n" + sections.join("\n\n────────────\n\n");
+    const url = "https://wa.me/91" + customer.phone + "?text=" + encodeURIComponent(message);
+    window.open(url, "_blank", "noopener,noreferrer");
+    setCustomerMessage("चुनी हुई तारीखों के बिल WhatsApp में खुल गए हैं। भेजने के लिए Send दबाएँ।");
   }
 
   function sendOfferOnWhatsApp() {
@@ -336,9 +387,6 @@ export default function ShopPage() {
     const discount = Math.min(subtotal, discountType === "percent" ? subtotal*Math.min(rawDiscount,100)/100 : rawDiscount);
     const total = Math.max(0,subtotal-discount);
     setCustomerBusy(true); setCustomerMessage("");
-    // Open a blank tab directly from the button click so the browser does not
-    // block WhatsApp after the Firestore save finishes asynchronously.
-    const whatsappWindow = window.open("about:blank", "_blank");
     const billCreatedAt = new Date();
     try {
       const saleRef = doc(collection(firestore, "sales"));
@@ -361,7 +409,7 @@ export default function ShopPage() {
           ownerUid: user.uid,
           customerUid: customer.uid,
           customerPhone: customer.phone,
-          customerName: customer.name || "",
+          customerName: customer.name || walkInCustomerName.trim(),
           items,
           subtotal,
           discount,
@@ -372,39 +420,25 @@ export default function ShopPage() {
         });
       });
 
-      const lines = items.map(i=>i.name+" x "+i.quantity+" = ₹"+(i.price*i.quantity).toFixed(2)).join("\n");
-      const billDateTime = billCreatedAt.toLocaleString("hi-IN");
-      const message = "🍦 MY ICE CREAM BILL\n"+
-        "दुकान: "+(shop.name||shop.shopName||"Shop")+"\n"+
-        "ग्राहक: "+(customer.name||customer.phone)+"\n"+
-        "मोबाइल: "+customer.phone+"\n"+
-        "तारीख और समय: "+billDateTime+"\n\n"+
-        "सामान:\n"+lines+"\n\n"+
-        "Subtotal: ₹"+subtotal.toFixed(2)+"\n"+
-        "Discount: ₹"+discount.toFixed(2)+"\n"+
-        "Total: ₹"+total.toFixed(2)+"\n"+
-        "Payment: "+(salePayment==="paid"?"Paid":"Unpaid")+"\n"+
-        "Bill ID: "+saleRef.id;
-      const billWhatsAppUrl = "https://wa.me/91"+customer.phone+"?text="+encodeURIComponent(message);
-      setWhatsAppUrl(billWhatsAppUrl);
-      if (whatsappWindow) {
-        whatsappWindow.location.href = billWhatsAppUrl;
-        setCustomerMessage("बिल सेव हो गया। WhatsApp में तैयार संदेश खुल गया है। भेजने के लिए Send दबाएँ।");
-      } else {
-        setCustomerMessage("बिल सेव हो गया। नीचे WhatsApp पर बिल भेजें लिंक दबाएँ।");
-      }
       setCustomerOrders(current=>[{
-        id:saleRef.id,customerName:customer.name,customerPhone:customer.phone,total,items,
+        id:saleRef.id,orderType:"sale",customerName:customer.name,customerPhone:customer.phone,total,subtotal,discount,items,
         paymentStatus:salePayment,createdAt:{toDate:()=>billCreatedAt},
       },...current]);
       setSaleQty({});setDiscountValue("0");
+      setCustomerMessage("बिल सेव हो गया। अब जिस तारीख का बिल भेजना है, उस तारीख पर टिक लगाएँ।");
     } catch(e) {
-      if (whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
       setCustomerMessage(e instanceof Error?e.message:"बिल सेव नहीं हो सका।");
     }
     finally { setCustomerBusy(false); }
   }
 
+  const customerOrderGroups = Array.from(customerOrders.reduce((groups, order) => {
+    const key = localBillDateKey(order);
+    const current = groups.get(key) || [];
+    current.push(order);
+    groups.set(key, current);
+    return groups;
+  }, new Map<string, CustomerOrder[]>()).entries()).sort((a, b) => b[0].localeCompare(a[0]));
   const alreadyLiveShop = Boolean(shop && ["live", "LIVE", "Live"].includes(String(shop.status || "")));
   const firstListingPayment = Boolean(shop && !alreadyLiveShop && shop.initialPaymentVerified !== true && !shop.subscriptionExpiresAt);
   const subscriptionAmount = firstListingPayment ? 599 : 299;
@@ -736,7 +770,7 @@ export default function ShopPage() {
         {error && <p className="admin-error" role="alert">{error}</p>}{notice && <p className="admin-success" role="status">{notice}</p>}
         <section className="admin-panel">
           <p className="admin-kicker">CUSTOMER DESK</p><h2>ग्राहक खोजें और बिल बनाएँ</h2>
-          <p>ग्राहक का मोबाइल नंबर खोजें। ग्राहक का Google अकाउंट और मोबाइल नंबर पहले से पंजीकृत होना चाहिए।</p>
+          <p>ग्राहक का मोबाइल नंबर डालें। ग्राहक ने पहले ऑनलाइन खरीदारी की हो या नहीं, आप उसे इस दुकान में जोड़ सकते हैं।</p>
           <form className="register-form" onSubmit={searchCustomer}>
             <label>ग्राहक मोबाइल नंबर<input required inputMode="numeric" autoComplete="tel" maxLength={10} value={customerPhone} onChange={e=>setCustomerPhone(e.target.value.replace(/\D/g,"").slice(0,10))} placeholder="10 अंकों का मोबाइल नंबर" /></label>
             <button className="admin-primary" disabled={customerLoading || customerPhone.length!==10}>{customerLoading?"खोज रहे हैं…":"ग्राहक खोजें"}</button>
@@ -744,21 +778,32 @@ export default function ShopPage() {
           {customerMessage && <p className={customerFound?"admin-success":"admin-muted"} role="status">{customerMessage}</p>}
           {customerFound && customer && <>
             <h3>{customer.name || "ग्राहक"} · {customer.phone}</h3>
+            <div className="register-form">
+              <label>ग्राहक का नाम (वैकल्पिक)<input maxLength={120} value={walkInCustomerName} onChange={e=>setWalkInCustomerName(e.target.value)} placeholder="ग्राहक का नाम" /></label>
+              <button type="button" className="admin-secondary" disabled={customerBusy} onClick={()=>void saveWalkInCustomerName()}>ग्राहक का नाम सेव करें</button>
+            </div>
             {customer.email && <p className="admin-muted">Google ID: {customer.email}</p>}
             <button type="button" className="admin-primary" onClick={sendOfferOnWhatsApp}>WhatsApp पर ऑफर भेजें</button>
-            <h3>इस दुकान की पुरानी खरीदारी</h3>
-            {customerOrders.length===0?<p className="admin-muted">इस दुकान से अभी कोई खरीदारी नहीं हुई।</p>:customerOrders.map(o=>{
-              const billLines=(o.items||[]).map(i=>i.name+" × "+i.quantity+(typeof i.price==="number"?" = ₹"+(i.price*i.quantity).toFixed(2):"")).join("\n");
-              const billMessage="🍦 MY ICE CREAM BILL\nदुकान: "+(shop?.name||shop?.shopName||"Shop")+"\nग्राहक: "+(o.customerName||customer.name||"ग्राहक")+"\nमोबाइल: "+customer.phone+"\nतारीख और समय: "+(o.createdAt?.toDate?o.createdAt.toDate().toLocaleString("hi-IN"):"—")+"\n\nसामान:\n"+(billLines||"ऑर्डर विवरण") +"\n\nTotal: ₹"+Number(o.total||0).toFixed(2)+"\nPayment: "+(o.paymentStatus==="paid"?"Paid":"Unpaid")+(o.status?"\nOrder status: "+o.status:"")+"\nBill ID: "+o.id;
-              const billUrl="https://wa.me/91"+customer.phone+"?text="+encodeURIComponent(billMessage);
-              return <p key={(o.orderType||"sale")+"-"+o.id}>
-                <strong>{o.orderType==="online"?"Online order":"दुकान से खरीदारी"} · {o.createdAt?.toDate?o.createdAt.toDate().toLocaleString("hi-IN"):"तारीख उपलब्ध नहीं"}</strong>
-                <br/>{(o.items||[]).map(i=>i.name+" × "+i.quantity).join(", ")} · ₹{Number(o.total||0).toFixed(2)} · {o.paymentStatus==="paid"?"Paid":"Unpaid"}
-                {o.status&&<><br/>स्थिति: {o.status}</>}
-                <br/><small>Bill ID: {o.id}</small>
-                <br/><a className="admin-primary role-link" href={billUrl} target="_blank" rel="noopener noreferrer">WhatsApp पर बिल भेजें</a>
-              </p>;
-            })}
+            <h3>इस दुकान की पूरी खरीदारी हिस्ट्री</h3>
+            {customerOrders.length===0?<p className="admin-muted">इस दुकान से अभी कोई खरीदारी नहीं हुई। पहली खरीदारी का बिल नीचे बना सकते हैं।</p>:<>
+              <p className="admin-muted">हर तारीख के सामने टिक लगाएँ। WhatsApp पर केवल चुनी हुई तारीखों के बिल भेजे जाएँगे।</p>
+              {customerOrderGroups.map(([dateKey, rows])=>{
+                const dateTotal=rows.reduce((sum, row)=>sum+Number(row.total||0),0);
+                return <div key={dateKey} className="admin-panel" style={{margin:"12px 0",padding:14}}>
+                  <label style={{display:"flex",alignItems:"center",gap:10,fontWeight:700}}>
+                    <input type="checkbox" checked={selectedBillDates.includes(dateKey)} onChange={e=>setSelectedBillDates(current=>e.target.checked?[...current.filter(x=>x!==dateKey),dateKey]:current.filter(x=>x!==dateKey))} />
+                    {localBillDateLabel(dateKey)} · {rows.length} बिल · ₹{dateTotal.toFixed(2)}
+                  </label>
+                  {rows.map(o=><p key={(o.orderType||"sale")+"-"+o.id} style={{margin:"10px 0 0 28px"}}>
+                    <strong>{o.orderType==="online"?"ऑनलाइन ऑर्डर":"दुकान से खरीदारी"}</strong>
+                    <br/>{(o.items||[]).map(i=>i.name+" × "+i.quantity).join(", ")} · ₹{Number(o.total||0).toFixed(2)} · {o.paymentStatus==="paid"?"Paid":"Unpaid"}
+                    {o.status&&<><br/>स्थिति: {o.status}</>}
+                    <br/><small>Bill ID: {o.id}</small>
+                  </p>)}
+                </div>;
+              })}
+              <button type="button" className="admin-primary" disabled={selectedBillDates.length===0} onClick={sendSelectedBillsOnWhatsApp}>चुने हुए बिल WhatsApp पर भेजें ({selectedBillDates.length} तारीख)</button>
+            </>}
             <h3>नया बिल</h3>
             <div className="register-form">
               {products.filter(p=>p.active!==false).map(p=><label key={p.id}>{p.name} · ₹{Number(p.price||0).toFixed(2)}<input type="number" min="0" step="1" value={saleQty[p.id]||0} onChange={e=>setSaleQty(v=>({...v,[p.id]:Math.max(0,Number(e.target.value)||0)}))}/></label>)}
@@ -766,7 +811,6 @@ export default function ShopPage() {
               <label>Discount<input type="number" min="0" step="0.01" value={discountValue} onChange={e=>setDiscountValue(e.target.value)}/></label>
               <label>Payment status<select value={salePayment} onChange={e=>setSalePayment(e.target.value as "paid"|"unpaid")}><option value="paid">Paid</option><option value="unpaid">Unpaid</option></select></label>
               <button type="button" className="admin-primary" disabled={customerBusy||products.length===0} onClick={()=>void createWalkInSale()}>{customerBusy?"बिल सेव हो रहा है…":"बिल सेव करें"}</button>
-              {whatsAppUrl && <a className="admin-primary role-link" href={whatsAppUrl} target="_blank" rel="noopener noreferrer">WhatsApp पर बिल भेजें</a>}
             </div>
           </>}
         </section>
