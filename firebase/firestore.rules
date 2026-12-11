@@ -330,6 +330,12 @@ service cloud.firestore {
       }
     }
 
+    // Collection-group queries over shops/{shopId}/adminNotices are Admin-only.
+    // Per-shop owner reads remain governed by the specific nested rule above.
+    match /{path=**}/adminNotices/{noticeId} {
+      allow read: if isAdmin();
+    }
+
     match /customers/{phoneNumber} {
       // A customer can read only their own profile. Shop owners can look up
       // one exact phone number, but cannot list the customer directory.
