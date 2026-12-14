@@ -199,7 +199,6 @@ export default function HomePage() {
       <details className="header-menu-dropdown">
         <summary aria-label="Open website menu"><span className="header-menu-icon">☰</span><span>Menu</span></summary>
         <div className="header-menu-panel">
-          <a href="#discover" onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>Product</a>
           {authResolved && <>
             {adminAccount && <Link href="/admin" onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>Admin Dashboard</Link>}
             {shopOwner && <Link href="/shop" onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>Shop Dashboard</Link>}
@@ -241,22 +240,6 @@ export default function HomePage() {
       </div>}
     </section>
     </header>
-    <section id="discover">
-      {customerNotices.some((notice) => notice.type === "admin") && <div className="official-post-ticker" aria-label="Official MY ICE CREAM announcements"><div className="official-post-ticker-label">🆕 NEW UPDATE</div><div className="official-post-ticker-window"><div className="official-post-ticker-track" style={{ animationDuration: `${Math.max(4.5, 12 / Math.sqrt(Math.max(1, customerNotices.filter((notice) => notice.type === "admin").length)))}s` }}>{[...customerNotices.filter((notice) => notice.type === "admin"), ...customerNotices.filter((notice) => notice.type === "admin")].map((notice, index) => <span className="official-post-ticker-item" key={notice.id + "-" + index}><strong>{notice.title}</strong>{notice.body ? " — " + notice.body : ""}<b>✦</b></span>)}</div></div></div>}
-
-      <div className="marketplace-tools"><label className="marketplace-search"><input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search ice cream, kulfi, cones…" /></label></div>
-
-      {message && <p className="admin-error" role="alert">{message}</p>}
-      {productLoadError && <p className="admin-error" role="alert">{productLoadError}</p>}
-      {loadingProducts ? <div className="empty-panel"><p>Loading delicious treats…</p></div> : visibleProducts.length === 0 ? <div className="empty-panel"><h3>अभी कोई प्रोडक्ट उपलब्ध नहीं है</h3><p>LIVE दुकानों के उपलब्ध प्रोडक्ट यहाँ दिखाई देंगे।</p></div> :
-      <div className="shop-grid marketplace-product-grid">{visibleProducts.map((product) => <article className="shop-card customer-product-card" key={product.shopId + "-" + product.id}>
-        <Link href={"/shop/" + product.shopId} className="marketplace-product-open" aria-label={"Open all products from " + product.shopName}>
-          {product.imageUrl ? <img className="shop-banner" src={product.imageUrl} alt={product.name || "Ice cream"} /> : <div className="shop-banner shop-banner-placeholder">🍦</div>}
-          <div className="shop-card-body marketplace-product-summary"><strong>₹{Number(product.price || 0).toFixed(2)}</strong></div>
-        </Link>
-      </article>)}</div>}
-    </section>
-
     <section id="for-shops" className="shop-onboarding"><div><p className="eyebrow">For ice cream businesses</p><h2>Bring your shop to MY ICE CREAM</h2><p>First listing ₹599 includes the first 30 days. Submit your UPI UTR; Admin verifies payment before the shop goes LIVE. Renewal is ₹299 per month.</p></div><Link href="/shop/register" className="primary-button">Register your shop</Link></section>
     <footer className="footer marketplace-footer" id="about"><div className="footer-main"><div><strong>🍦 MY ICE CREAM</strong><p>Discover local ice-cream shops, flavours and offers.</p></div><div className="footer-links" aria-label="Website information"><Link href="/about">About Us</Link><Link href="/contact">Contact Us</Link><Link href="/privacy-policy">Privacy Policy</Link><Link href="/terms">Terms &amp; Conditions</Link><Link href="/disclaimer">Disclaimer</Link><Link href="/cookie-policy">Cookie Policy</Link></div><div className="footer-contact"><strong>Contact Us</strong><a href="mailto:ngogrant454@gmail.com">Email: ngogrant454@gmail.com</a><a href="tel:+917517260192">Call: +91 7517260192</a><a href="https://wa.me/917517260192" target="_blank" rel="noopener noreferrer">WhatsApp: +91 7517260192</a></div></div><div className="footer-copy"><span>© {new Date().getFullYear()} MY ICE CREAM. All rights reserved.</span><span>Local shops · Sweet moments · Easy discovery</span></div></footer>
     {showShareSite && <div className="share-site-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowShareSite(false); }}>
