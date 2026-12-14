@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {onAuthStateChanged,signInWithPopup,signOut,type User} from "firebase/auth";
+import {onAuthStateChanged,signInWithPopup,signOut,type Auth,type User} from "firebase/auth";
 import {auth,googleProvider} from "@/lib/firebase";
 import {isAdminEmail} from "@/lib/admin";
 import {useRouter} from "next/navigation";
@@ -9,18 +9,20 @@ export default function LoginPage(){
  useEffect(()=>{
   const currentAuth=auth;
   if(!currentAuth){setError("Firebase configuration missing. Please configure the existing MY ICE CREAM Firebase environment variables.");return;}
-  return onAuthStateChanged(currentAuth,async u=>{
+  const firebaseAuth: Auth = currentAuth as Auth;
+  return onAuthStateChanged(firebaseAuth,async u=>{
    setUser(u);
    if(!u)return;
-   if(!u.emailVerified){setError("Google account email verification required.");await signOut(currentAuth);return;}
+   if(!u.emailVerified){setError("Google account email verification required.");await signOut(firebaseAuth);return;}
    router.replace(isAdminEmail(u.email)?"/admin":"/shop");
   });
  },[router]);
  async function login(){
   const currentAuth=auth;
   if(!currentAuth)return;
+  const firebaseAuth: Auth = currentAuth as Auth;
   setBusy(true);setError("");
-  try{await signInWithPopup(currentAuth,googleProvider);}
+  try{await signInWithPopup(firebaseAuth,googleProvider);}
   catch(e){setError(e instanceof Error?e.message:"Login failed.");}
   finally{setBusy(false);}
  }
