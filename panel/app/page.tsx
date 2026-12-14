@@ -6,7 +6,23 @@ import {isAdminEmail} from "@/lib/admin";
 import {useRouter} from "next/navigation";
 export default function LoginPage(){
  const router=useRouter(); const [user,setUser]=useState<User|null>(null); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
- useEffect(()=>{if(!auth){setError("Firebase configuration missing. Please configure the existing MY ICE CREAM Firebase environment variables.");return;} return onAuthStateChanged(auth,async u=>{setUser(u);if(!u)return;if(!u.emailVerified){setError("Google account email verification required.");await signOut(auth);return;}router.replace(isAdminEmail(u.email)?"/admin":"/shop");});},[router]);
- async function login(){if(!auth)return;setBusy(true);setError("");try{await signInWithPopup(auth,googleProvider);}catch(e){setError(e instanceof Error?e.message:"Login failed.");}finally{setBusy(false);}}
+ useEffect(()=>{
+  const currentAuth=auth;
+  if(!currentAuth){setError("Firebase configuration missing. Please configure the existing MY ICE CREAM Firebase environment variables.");return;}
+  return onAuthStateChanged(currentAuth,async u=>{
+   setUser(u);
+   if(!u)return;
+   if(!u.emailVerified){setError("Google account email verification required.");await signOut(currentAuth);return;}
+   router.replace(isAdminEmail(u.email)?"/admin":"/shop");
+  });
+ },[router]);
+ async function login(){
+  const currentAuth=auth;
+  if(!currentAuth)return;
+  setBusy(true);setError("");
+  try{await signInWithPopup(currentAuth,googleProvider);}
+  catch(e){setError(e instanceof Error?e.message:"Login failed.");}
+  finally{setBusy(false);}
+ }
  return <main className="panel-login"><section className="panel-card"><div className="panel-mark">🍦</div><p className="panel-kicker">MY ICE CREAM · PRIVATE PANEL</p><h1>Welcome back</h1><p className="panel-sub">Admin और Shopkeeper के लिए सुरक्षित लॉगिन</p>{user?<p className="panel-sub">खाता जाँचा जा रहा है: {user.email}</p>:<button onClick={login} disabled={busy||!auth}>{busy?"लॉगिन हो रहा है…":"Google से Login करें"}</button>}{error&&<p className="panel-error" role="alert">{error}</p>}<small>यहाँ ग्राहक या All Shops पेज उपलब्ध नहीं है।</small></section></main>;
 }
