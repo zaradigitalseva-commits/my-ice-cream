@@ -227,27 +227,29 @@ export default function ShopPage() {
       const isLive = ["live", "LIVE", "Live"].includes(String(shop.status || ""));
       setPendingPayment(snapshot.exists() && !isLive);
     }, () => setPendingPayment(false));
+    const isLiveShop = ["live", "LIVE", "Live"].includes(String(shop.status || ""));
     const stopShop = onRealtimeSnapshot(realtimeDoc(realtimeDb, "shops", shopId), (snapshot) => {
       if (snapshot.exists()) {
         const latest = { id: snapshot.id, ...snapshot.data() } as Shop;
         setShop(latest);
         const isLive = ["live", "LIVE", "Live"].includes(String(latest.status || ""));
+        setPendingPayment(!isLive);
         if (!isLive) {
           setProducts([]);
           setOrders([]);
         }
       }
     }, (e) => setError(e.message || "दुकान की जानकारी live अपडेट नहीं हो सकी।"));
-    const stopProducts = onRealtimeSnapshot(
+    const stopProducts = isLiveShop ? onRealtimeSnapshot(
       realtimeCollection(realtimeDb, "shops", shopId, "products"),
       (snapshot) => setProducts(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as Product))),
       (e) => setError(e.message || "Products live अपडेट नहीं हो सके।")
-    );
-    const stopOrders = onRealtimeSnapshot(
+    ) : () => {};
+    const stopOrders = isLiveShop ? onRealtimeSnapshot(
       realtimeQuery(realtimeCollection(realtimeDb, "orders"), realtimeWhere("shopId", "==", shopId)),
       (snapshot) => setOrders(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as Order))),
       (e) => setError(e.message || "Orders live अपडेट नहीं हो सके।")
-    );
+    ) : () => {};
     const stopNotices = onRealtimeSnapshot(
       realtimeQuery(realtimeCollection(realtimeDb, "shops", shopId, "adminNotices"),),
       (snapshot) => setAdminNotices(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as ShopAdminNotice))
@@ -255,51 +257,8 @@ export default function ShopPage() {
       () => setAdminNotices([])
     );
     return () => { stopPaymentLock(); stopShop(); stopProducts(); stopOrders(); stopNotices(); };
-  }, [shop?.id]);
+  }, [shop?.id, shop?.status]);
 
-  useEffect(() => {
-    if (!db || !user || !shop) return;
-    const firestore = db;
-    const ownerUid = user.uid;
-    let active = true;
-    const refreshApprovalState = async () => {
-      try {
-        // Resolve the shop through the private owner lock; public shop docs
-        // intentionally do not contain ownerUid.
-        const ownerLock = await getDoc(doc(firestore, "shopOwnerLocks", ownerUid));
-        const ownedShopId = ownerLock.exists() ? String(ownerLock.data().shopId || "") : "";
-        let owned = ownedShopId ? await getDoc(doc(firestore, "shops", ownedShopId)) : null;
-        if (!ownedShopId) {
-          const legacyOwned = await getDocs(query(collection(firestore, "shops"), where("ownerUid", "==", ownerUid), limit(1)));
-          owned = legacyOwned.empty ? null : legacyOwned.docs[0];
-        }
-        if (!owned || !owned.exists() || !active) return;
-        const latest = { id: owned.id, ...owned.data() } as Shop;
-        setShop(latest);
-        await loadShopAdminNotices(latest.id);
-        const lock = await getDoc(doc(firestore, "paymentPendingLocks", latest.id));
-        if (!active) return;
-        const isLive = ["live", "LIVE", "Live"].includes(String(latest.status || ""));
-        setPendingPayment(lock.exists() && !isLive);
-        if (isLive) {
-          await loadProducts(latest.id);
-          const orderResult = await getDocs(query(collection(firestore, "orders"), where("shopId", "==", latest.id)));
-          if (active) setOrders(orderResult.docs.map(item => ({ id: item.id, ...item.data() } as Order)));
-          // Keep sections closed until the shopkeeper selects one.
-        }
-      } catch (refreshError) {
-        if (active) setError(refreshError instanceof Error ? refreshError.message : "Shop status refresh नहीं हो पाया।");
-      }
-    };
-    const onFocus = () => { void refreshApprovalState(); };
-    window.addEventListener("focus", onFocus);
-    const interval = window.setInterval(() => { void refreshApprovalState(); }, 15000);
-    return () => {
-      active = false;
-      window.removeEventListener("focus", onFocus);
-      window.clearInterval(interval);
-    };
-  }, [user?.uid, shop?.id]);
 
   useEffect(() => {
     if (!db || !shop) return;
