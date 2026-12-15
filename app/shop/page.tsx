@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, orderBy, limit } from "firebase/firestore/lite";
-import { auth, db } from "@/lib/firebase";
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, orderBy, limit } from "firebase/firestore/lite";
+import { collection as realtimeCollection, doc as realtimeDoc, onSnapshot as onRealtimeSnapshot, query as realtimeQuery, where as realtimeWhere } from "firebase/firestore";
+import { auth, db, realtimeDb } from "@/lib/firebase";
 import { isAdminEmail } from "@/lib/admin";
 import { compressImageToWebP } from "@/lib/image-compression";
 
@@ -218,8 +219,41 @@ export default function ShopPage() {
     return () => window.clearTimeout(timer);
   }, [shop?.id]);
 
-  // Refresh approval/payment state while the shopkeeper page is open.
-  // Admin changes are made from a separate session, so a one-time page load can otherwise stay stale.
+  // Live shop, product, order and admin-notice updates while this dashboard is open.
+  useEffect(() => {
+    if (!realtimeDb || !shop?.id) return;
+    const shopId = shop.id;
+    const stopShop = onRealtimeSnapshot(realtimeDoc(realtimeDb, "shops", shopId), (snapshot) => {
+      if (snapshot.exists()) {
+        const latest = { id: snapshot.id, ...snapshot.data() } as Shop;
+        setShop(latest);
+        const isLive = ["live", "LIVE", "Live"].includes(String(latest.status || ""));
+        setPendingPayment(false);
+        if (!isLive) {
+          setProducts([]);
+          setOrders([]);
+        }
+      }
+    }, (e) => setError(e.message || "दुकान की जानकारी live अपडेट नहीं हो सकी।"));
+    const stopProducts = onRealtimeSnapshot(
+      realtimeCollection(realtimeDb, "shops", shopId, "products"),
+      (snapshot) => setProducts(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as Product))),
+      (e) => setError(e.message || "Products live अपडेट नहीं हो सके।")
+    );
+    const stopOrders = onRealtimeSnapshot(
+      realtimeQuery(realtimeCollection(realtimeDb, "orders"), realtimeWhere("shopId", "==", shopId)),
+      (snapshot) => setOrders(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as Order))),
+      (e) => setError(e.message || "Orders live अपडेट नहीं हो सके।")
+    );
+    const stopNotices = onRealtimeSnapshot(
+      realtimeQuery(realtimeCollection(realtimeDb, "shops", shopId, "adminNotices"),),
+      (snapshot) => setAdminNotices(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as ShopAdminNotice))
+        .sort((a,b) => (b.createdAt?.toDate?.().getTime() || 0) - (a.createdAt?.toDate?.().getTime() || 0)).slice(0,20)),
+      () => setAdminNotices([])
+    );
+    return () => { stopShop(); stopProducts(); stopOrders(); stopNotices(); };
+  }, [shop?.id]);
+
   useEffect(() => {
     if (!db || !user || !shop) return;
     const firestore = db;
