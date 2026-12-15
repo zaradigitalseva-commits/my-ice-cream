@@ -223,12 +223,15 @@ export default function ShopPage() {
   useEffect(() => {
     if (!realtimeDb || !shop?.id) return;
     const shopId = shop.id;
+    const stopPaymentLock = onRealtimeSnapshot(realtimeDoc(realtimeDb, "paymentPendingLocks", shopId), (snapshot) => {
+      const isLive = ["live", "LIVE", "Live"].includes(String(shop.status || ""));
+      setPendingPayment(snapshot.exists() && !isLive);
+    }, () => setPendingPayment(false));
     const stopShop = onRealtimeSnapshot(realtimeDoc(realtimeDb, "shops", shopId), (snapshot) => {
       if (snapshot.exists()) {
         const latest = { id: snapshot.id, ...snapshot.data() } as Shop;
         setShop(latest);
         const isLive = ["live", "LIVE", "Live"].includes(String(latest.status || ""));
-        setPendingPayment(false);
         if (!isLive) {
           setProducts([]);
           setOrders([]);
@@ -251,7 +254,7 @@ export default function ShopPage() {
         .sort((a,b) => (b.createdAt?.toDate?.().getTime() || 0) - (a.createdAt?.toDate?.().getTime() || 0)).slice(0,20)),
       () => setAdminNotices([])
     );
-    return () => { stopShop(); stopProducts(); stopOrders(); stopNotices(); };
+    return () => { stopPaymentLock(); stopShop(); stopProducts(); stopOrders(); stopNotices(); };
   }, [shop?.id]);
 
   useEffect(() => {
