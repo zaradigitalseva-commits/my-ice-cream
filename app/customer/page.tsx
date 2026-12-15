@@ -3,8 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
-import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where } from "firebase/firestore/lite";
-import { auth, db, googleProvider } from "@/lib/firebase";
+import { collection, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
+import { auth, db, realtimeDb, googleProvider } from "@/lib/firebase";
 import { isAdminEmail } from "@/lib/admin";
 
 type Item = { name: string; quantity: number; price?: number };
@@ -35,11 +35,16 @@ export default function CustomerPage() {
 
   useEffect(() => {
     if (!auth) { setLoading(false); return; }
-    return onAuthStateChanged(auth, async (u) => {
+    let stopSales: (() => void) | undefined;
+    let stopOrders: (() => void) | undefined;
+    const stopAuth = onAuthStateChanged(auth, async (u) => {
+      stopSales?.(); stopOrders?.();
+      stopSales = undefined; stopOrders = undefined;
       setUser(u?.isAnonymous ? null : u);
-      if (!u || u.isAnonymous) { setLoading(false); return; }
+      if (!u || u.isAnonymous) { setSales([]); setOnlineOrders([]); setLoading(false); return; }
       if (isAdminEmail(u.email) && u.emailVerified) { router.replace("/admin"); return; }
-      if (!db) { setLoading(false); return; }
+      if (!db || !realtimeDb) { setLoading(false); return; }
+      setLoading(true); setError("");
       try {
         const existing = await getDocs(query(collection(db, "customers"), where("uid", "==", u.uid)));
         const linkedPhone = existing.empty ? "" : String(existing.docs[0].data().phone || "");
@@ -48,18 +53,23 @@ export default function CustomerPage() {
           setName(String(profile.name || u.displayName || ""));
           setPhone(linkedPhone);
         }
-        const [salesResult, ordersResult] = await Promise.all([
-          getDocs(query(collection(db, "sales"), where("customerUid", "==", u.uid))),
-          getDocs(query(collection(db, "orders"), where("customerUid", "==", u.uid))),
-        ]);
-        setSales(salesResult.docs.map((d) => ({ id: d.id, ...d.data() } as Sale)));
-        setOnlineOrders(ordersResult.docs.map((d) => ({ id: d.id, ...d.data() } as OnlineOrder)));
+        stopSales = onSnapshot(
+          query(collection(realtimeDb, "sales"), where("customerUid", "==", u.uid)),
+          (snapshot) => setSales(snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Sale))),
+          (e) => setError(e.message || "खरीदारी अपडेट नहीं हो सकी।")
+        );
+        stopOrders = onSnapshot(
+          query(collection(realtimeDb, "orders"), where("customerUid", "==", u.uid)),
+          (snapshot) => setOnlineOrders(snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as OnlineOrder))),
+          (e) => setError(e.message || "ऑर्डर अपडेट नहीं हो सके।")
+        );
       } catch (e) {
         setError(e instanceof Error ? e.message : "जानकारी लोड नहीं हो सकी।");
       } finally {
         setLoading(false);
       }
     });
+    return () => { stopAuth(); stopSales?.(); stopOrders?.(); };
   }, [router]);
 
   async function handleGoogleSignIn() {
@@ -94,12 +104,6 @@ export default function CustomerPage() {
         registered: true, updatedAt: serverTimestamp(),
       }, { merge: true });
       setPhone(digits);
-      const [salesResult, ordersResult] = await Promise.all([
-        getDocs(query(collection(db, "sales"), where("customerUid", "==", user.uid))),
-        getDocs(query(collection(db, "orders"), where("customerUid", "==", user.uid))),
-      ]);
-      setSales(salesResult.docs.map((d) => ({ id: d.id, ...d.data() } as Sale)));
-      setOnlineOrders(ordersResult.docs.map((d) => ({ id: d.id, ...d.data() } as OnlineOrder)));
       setNotice("आपकी जानकारी सेव हो गई। अब इस मोबाइल नंबर पर बनने वाले बिल आपके खाते में दिखेंगे।");
     } catch (e) {
       const detail = e instanceof Error ? e.message : "";
