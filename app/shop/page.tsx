@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, orderBy, limit } from "firebase/firestore/lite";
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, orderBy, limit } from "firebase/firestore/lite";
 import { collection as realtimeCollection, doc as realtimeDoc, onSnapshot as onRealtimeSnapshot, query as realtimeQuery, where as realtimeWhere } from "firebase/firestore";
 import { auth, db, realtimeDb } from "@/lib/firebase";
 import { isAdminEmail } from "@/lib/admin";
