@@ -169,8 +169,11 @@ export default function HomePage() {
     if (!auth) { setMessage("Firebase setup is pending. Please try again later."); return; }
     setBusy(true); setMessage("");
     try {
-      if (user && !user.isAnonymous) {
+      if (user) {
         await signOut(auth);
+        setUser(null);
+        setShopOwner(false);
+        setAuthResolved(true);
       } else {
         const credential = await signInWithPopup(auth, googleProvider);
         // Request the native browser permission from the Google sign-in action.
