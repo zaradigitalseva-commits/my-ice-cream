@@ -164,9 +164,8 @@ export default function HomePage() {
     setBusy(true);
     setMessage("");
     try {
-      // Use Firebase's live auth state, not a possibly stale React state snapshot.
-      const activeUser = auth.currentUser;
-      if (activeUser) {
+      // Match the action to the same React auth state that displays the button label.
+      if (user) {
         await signOut(auth);
         setUser(null);
         setShopOwner(false);
