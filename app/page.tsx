@@ -50,18 +50,14 @@ export default function HomePage() {
       setUser(nextUser);
       setShopOwner(false);
       if (!nextUser || nextUser.isAnonymous) { setAuthResolved(true); return; }
-      // Keep admins on the public marketplace when they visit "/".
-      // Their control panel remains available through the Admin Dashboard link.
       if (!db) { setAuthResolved(true); return; }
       try {
-        // New registrations resolve ownership through the immutable owner lock.
         const ownerLock = await getDoc(doc(db, "shopOwnerLocks", nextUser.uid));
         const lockedShopId = ownerLock.exists() ? String(ownerLock.data().shopId || "") : "";
         if (lockedShopId) {
           setShopOwner(true);
           return;
         }
-        // Preserve support for legacy shops that still store ownerUid publicly.
         const legacyOwned = await getDocs(query(collection(db, "shops"), where("ownerUid", "==", nextUser.uid)));
         setShopOwner(!legacyOwned.empty);
       } catch {
@@ -79,12 +75,10 @@ export default function HomePage() {
       if (!db) { setLoadingShops(false); return; }
       const firestore = db;
       try {
-        // Admin-approved LIVE shops include legacy records without subscription metadata.
         const liveResult = await getDocs(query(collection(firestore, "shops"), where("status", "in", ["live", "LIVE", "Live"])));
         if (active) {
           const liveShops = liveResult.docs.map((item) => ({ id: item.id, ...item.data() } as Shop));
           setShops(liveShops);
-          // Show LIVE shops immediately; product reads continue independently.
           setLoadingShops(false);
           const groups = await Promise.all(liveShops.map(async (shop) => {
             try {
@@ -154,11 +148,11 @@ export default function HomePage() {
   }
 
   function shareSiteOnWhatsApp() {
-    const digits = sharePhone.replace(/\D/g, "");
+    const digits = sharePhone.replace(/\\D/g, "");
     const normalized = digits.length === 10 ? "91" + digits : digits.length === 12 && digits.startsWith("91") ? digits : "";
     if (!normalized) { setShareError("10 अंकों का मोबाइल नंबर डालें।"); return; }
     const siteUrl = window.location.origin;
-    const message = "Please install MY ICE CREAM app 🍦\n\nMY ICE CREAM website link: " + siteUrl + "\n\nPlease open this link on your mobile and install the MY ICE CREAM app. Thank you!";
+    const message = "Please install MY ICE CREAM app 🍦\\n\\nMY ICE CREAM website link: " + siteUrl + "\\n\\nPlease open this link on your mobile and install the MY ICE CREAM app. Thank you!";
     window.open("https://wa.me/" + normalized + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
     setShowShareSite(false);
     setShareError("");
@@ -167,16 +161,18 @@ export default function HomePage() {
 
   async function handleAuth() {
     if (!auth) { setMessage("Firebase setup is pending. Please try again later."); return; }
-    setBusy(true); setMessage("");
+    setBusy(true);
+    setMessage("");
     try {
-      if (user) {
+      // Use Firebase's live auth state, not a possibly stale React state snapshot.
+      const activeUser = auth.currentUser;
+      if (activeUser) {
         await signOut(auth);
         setUser(null);
         setShopOwner(false);
         setAuthResolved(true);
       } else {
         const credential = await signInWithPopup(auth, googleProvider);
-        // Request the native browser permission from the Google sign-in action.
         if ("Notification" in window && Notification.permission === "default") {
           try { await Notification.requestPermission(); } catch { /* User may enable it in browser settings. */ }
         }
@@ -184,9 +180,11 @@ export default function HomePage() {
           try { await registerPushSubscription(credential.user.uid); } catch { /* Retry on a later signed-in visit. */ }
         }
       }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Authentication could not be completed.");
+    } finally {
+      setBusy(false);
     }
-    catch (error) { setMessage(error instanceof Error ? error.message : "Sign-in could not be completed."); }
-    finally { setBusy(false); }
   }
 
   const adminAccount = isAdminEmail(user?.email);
@@ -205,11 +203,9 @@ export default function HomePage() {
           {authResolved && <>
             {adminAccount && <Link href="/admin" onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>Admin Dashboard</Link>}
             {shopOwner && <Link href="/shop" onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>Shop Dashboard</Link>}
-            {!adminAccount && !shopOwner && <>
-              <Link href="/shop/register" onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>Register your shop</Link>
-            </>}
+            {!adminAccount && !shopOwner && <Link href="/shop/register" onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>Register your shop</Link>}
           </>}
-          <button onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); handleAuth(); }} disabled={busy}>{busy ? "Please wait…" : user ? "Sign out" : "Google sign in"}</button>
+          <button onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); void handleAuth(); }} disabled={busy}>{busy ? "Please wait…" : user ? "Sign out" : "Google sign in"}</button>
         </div>
       </details>
     <section className="customer-notifications" aria-label="Customer notifications">
