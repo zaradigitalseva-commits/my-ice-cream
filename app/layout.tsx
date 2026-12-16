@@ -8,13 +8,13 @@ const siteUrl = "https://my-ice-cream-alpha.vercel.app";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "MY ICE CREAM | Discover Local Ice Cream Shops, Kulfi & Treats",
-    template: "%s | MY ICE CREAM"
+    default: "MY SHOP | Shop Management, Billing & Customer History",
+    template: "%s | MY SHOP"
   },
-  description: "Discover local ice cream shops, browse ice cream, kulfi, cones and family packs, explore shop offers, and connect with participating shops on MY ICE CREAM.",
-  applicationName: "MY ICE CREAM",
+  description: "Register your business, manage customer records, create bills and send them on WhatsApp with MY SHOP.",
+  applicationName: "MY SHOP",
   keywords: [
-    "MY ICE CREAM",
+    "MY SHOP",
     "my ice cream",
     "ice cream",
     "ice cream shop",
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "MY ICE CREAM"
+    title: "MY SHOP"
   },
   icons: {
     icon: "/my-ice-cream-app.svg",
@@ -53,13 +53,13 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
-    siteName: "MY ICE CREAM",
-    title: "MY ICE CREAM | Discover Local Ice Cream Shops, Kulfi & Treats",
-    description: "Find local ice cream shops, browse delicious treats and discover shop offers on MY ICE CREAM."
+    siteName: "MY SHOP",
+    title: "MY SHOP | Discover Local Ice Cream Shops, Kulfi & Treats",
+    description: "Manage your shop, customer bills and purchase history with MY SHOP."
   },
   twitter: {
     card: "summary",
-    title: "MY ICE CREAM | Discover Local Ice Cream Shops",
+    title: "MY SHOP | Discover Local Ice Cream Shops",
     description: "Find local ice cream shops, kulfi, cones, family packs and offers."
   },
   verification: {
