@@ -152,7 +152,7 @@ export default function HomePage() {
     const normalized = digits.length === 10 ? "91" + digits : digits.length === 12 && digits.startsWith("91") ? digits : "";
     if (!normalized) { setShareError("10 अंकों का मोबाइल नंबर डालें।"); return; }
     const siteUrl = window.location.origin;
-    const message = "Please install MY ICE CREAM app 🍦\\n\\nMY ICE CREAM website link: " + siteUrl + "\\n\\nPlease open this link on your mobile and install the MY ICE CREAM app. Thank you!";
+    const message = "Please visit MY SHOP 🏪\\n\\nMY SHOP website link: " + siteUrl + "\\n\\nPlease open this link on your mobile and install the MY SHOP app. Thank you!";
     window.open("https://wa.me/" + normalized + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
     setShowShareSite(false);
     setShareError("");
@@ -194,8 +194,8 @@ export default function HomePage() {
   const filteredBottomShops = shops.filter((shop) => [shop.name, shop.shopName, shop.city, shop.address, shop.description, shop.category].filter(Boolean).join(" ").toLowerCase().includes(shopSearchText.trim().toLowerCase()));
   return <main className="site-shell marketplace-3d">
     <header className="topbar">
-      <Link className="brand brand-3d-logo" href="/" aria-label="MY ICE CREAM home"><img className="brand-logo-image" src={siteLogo || "/my-ice-cream-logo.svg"} alt="MY ICE CREAM" /></Link>
-      <button type="button" className="header-share-site" onClick={() => { setShowShareSite(true); setShareError(""); }} aria-label="Share MY ICE CREAM website">↗ <span>SHARE SITE</span></button>
+      <Link className="brand brand-3d-logo" href="/" aria-label="MY SHOP home"><img className="brand-logo-image" src={siteLogo || "/my-ice-cream-logo.svg"} alt="MY SHOP" /></Link>
+      <button type="button" className="header-share-site" onClick={() => { setShowShareSite(true); setShareError(""); }} aria-label="Share MY SHOP website">↗ <span>SHARE SITE</span></button>
       <details className="header-menu-dropdown">
         <summary aria-label="Open website menu"><span className="header-menu-icon">☰</span><span>Menu</span></summary>
         <div className="header-menu-panel">
@@ -230,7 +230,7 @@ export default function HomePage() {
             </div>
             <p>{notice.body || ""}</p>
             <div className="customer-notification-meta">
-              <small className="admin-muted">{notice.type === "admin" ? "MY ICE CREAM · Official Update" : notice.shopName || "MY ICE CREAM Shop"}{notice.createdAt?.toDate ? " · " + notice.createdAt.toDate().toLocaleString("hi-IN") : ""}</small>
+              <small className="admin-muted">{notice.type === "admin" ? "MY SHOP · Official Update" : notice.shopName || "MY SHOP Shop"}{notice.createdAt?.toDate ? " · " + notice.createdAt.toDate().toLocaleString("hi-IN") : ""}</small>
               {notice.shopId && <Link className="account-link" href={notice.productId ? "/shop/" + notice.shopId + "?product=" + encodeURIComponent(notice.productId) : "/shop/" + notice.shopId}>देखें</Link>}
             </div>
           </article>)}
@@ -238,14 +238,14 @@ export default function HomePage() {
       </div>}
     </section>
     </header>
-    <section id="for-shops" className="shop-onboarding"><div><p className="eyebrow">For ice cream businesses</p><h2>Bring your shop to MY ICE CREAM</h2><p>First listing ₹599 includes the first 30 days. Submit your UPI UTR; Admin verifies payment before the shop goes LIVE. Renewal is ₹299 per month.</p></div><Link href="/shop/register" className="primary-button">Register your shop</Link></section>
-    <footer className="footer marketplace-footer" id="about"><div className="footer-main"><div><strong>🍦 MY ICE CREAM</strong><p>Discover local ice-cream shops, flavours and offers.</p></div><div className="footer-links" aria-label="Website information"><Link href="/about">About Us</Link><Link href="/contact">Contact Us</Link><Link href="/privacy-policy">Privacy Policy</Link><Link href="/terms">Terms &amp; Conditions</Link><Link href="/disclaimer">Disclaimer</Link><Link href="/cookie-policy">Cookie Policy</Link></div><div className="footer-contact"><strong>Contact Us</strong><a href="mailto:ngogrant454@gmail.com">Email: ngogrant454@gmail.com</a><a href="tel:+917517260192">Call: +91 7517260192</a><a href="https://wa.me/917517260192" target="_blank" rel="noopener noreferrer">WhatsApp: +91 7517260192</a></div></div><div className="footer-copy"><span>© {new Date().getFullYear()} MY ICE CREAM. All rights reserved.</span><span>Local shops · Sweet moments · Easy discovery</span></div></footer>
+    <section id="for-shops" className="shop-onboarding"><div><p className="eyebrow">For all businesses</p><h2>Bring your business to MY SHOP</h2><p>Register your shop for Admin review. Your private dashboard opens after approval.</p></div><Link href="/shop/register" className="primary-button">Register your shop</Link></section>
+    <footer className="footer marketplace-footer" id="about"><div className="footer-main"><div><strong>🍦 MY SHOP</strong><p>Manage your shop, create customer bills and share them on WhatsApp.</p></div><div className="footer-links" aria-label="Website information"><Link href="/about">About Us</Link><Link href="/contact">Contact Us</Link><Link href="/privacy-policy">Privacy Policy</Link><Link href="/terms">Terms &amp; Conditions</Link><Link href="/disclaimer">Disclaimer</Link><Link href="/cookie-policy">Cookie Policy</Link></div><div className="footer-contact"><strong>Contact Us</strong><a href="mailto:ngogrant454@gmail.com">Email: ngogrant454@gmail.com</a><a href="tel:+917517260192">Call: +91 7517260192</a><a href="https://wa.me/917517260192" target="_blank" rel="noopener noreferrer">WhatsApp: +91 7517260192</a></div></div><div className="footer-copy"><span>© {new Date().getFullYear()} MY SHOP. All rights reserved.</span><span>All businesses · Simple billing · Customer history</span></div></footer>
     {showShareSite && <div className="share-site-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowShareSite(false); }}>
       <form className="share-site-dialog" role="dialog" aria-modal="true" aria-labelledby="share-site-title" onSubmit={(event) => { event.preventDefault(); shareSiteOnWhatsApp(); }}>
         <button type="button" className="share-site-close" aria-label="बंद करें" onClick={() => setShowShareSite(false)}>×</button>
         <div className="share-site-whatsapp" aria-hidden="true">WA</div>
         <h2 id="share-site-title">WhatsApp पर SHARE SITE</h2>
-        <p>जिस व्यक्ति को MY ICE CREAM वेबसाइट भेजनी है, उसका WhatsApp मोबाइल नंबर डालें।</p>
+        <p>जिस व्यक्ति को MY SHOP वेबसाइट भेजनी है, उसका WhatsApp मोबाइल नंबर डालें।</p>
         <label htmlFor="share-site-phone">WhatsApp मोबाइल नंबर</label>
         <input id="share-site-phone" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={15} value={sharePhone} onChange={(event) => { setSharePhone(event.target.value.replace(/[^0-9+\\s-]/g, "").slice(0, 15)); setShareError(""); }} placeholder="10 अंकों का मोबाइल नंबर" />
         <small>भारत का नंबर डालें। +91 लिखना जरूरी नहीं है।</small>
