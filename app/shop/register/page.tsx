@@ -14,6 +14,7 @@ export default function ShopRegisterPage() {
   const [registrationBlocked, setRegistrationBlocked] = useState(false);
   const [checkingRegistration, setCheckingRegistration] = useState(true);
   const [name, setName] = useState("");
+  const [category, setCategory] = useState("General Store");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
@@ -123,7 +124,7 @@ export default function ShopRegisterPage() {
       // Firestore rules require private owner identity and the owner lock to be
       // created atomically with the pending shop.
       batch.set(shopRef, {
-        name: name.trim(), shopName: name.trim(),
+        name: name.trim(), shopName: name.trim(), category,
         phone: phone.trim(), city: city.trim(), address: address.trim(),
         description: description.trim(), logoUrl, bannerUrl,
         status: "pending", createdAt: serverTimestamp()
@@ -137,7 +138,10 @@ export default function ShopRegisterPage() {
         createdAt: serverTimestamp()
       });
       await batch.commit();
-      router.replace("/shop?payment=1");
+      const adminMessage = "🆕 MY SHOP Registration\\nShop: " + name.trim() + "\\nCategory: " + category + "\\nOwner: " + (user.displayName || "Not provided") + "\\nMobile: " + phone.trim() + "\\nCity: " + city.trim() + "\\nAddress: " + address.trim() + "\\nEmail: " + (user.email || "Not provided") + "\\nStatus: Pending Admin Approval\\nShop ID: " + shopRef.id;
+      window.open("https://wa.me/917517260192?text=" + encodeURIComponent(adminMessage), "_blank", "noopener,noreferrer");
+      setExistingShop({ id: shopRef.id, name: name.trim(), shopName: name.trim(), status: "pending", city: city.trim() });
+      setMessage("Registration Admin ko review ke liye bhej di gayi hai. Approval ke baad dashboard khulega.");
       return;
       setName(""); setPhone(""); setCity(""); setAddress(""); setDescription(""); setLogoUrl(""); setBannerUrl("");
     } catch (error) {
@@ -150,20 +154,20 @@ export default function ShopRegisterPage() {
   return <main className="register-page">
     <div className="register-topbar">
       <Link href="/" className="register-back">← Back to marketplace</Link>
-      <span className="register-brand"><span>🍦</span> MY ICE CREAM</span>
+      <span className="register-brand"><span>🍦</span> MY SHOP</span>
       <span className="register-top-tag">PARTNER WITH US</span>
     </div>
     <section className="register-hero">
       <div className="register-hero-copy">
         <span className="register-badge">🍨 SHOP PARTNER PROGRAM</span>
-        <h1>Apni ice cream shop ko <em>online</em> laayein!</h1>
-        <p>Apni shop register karein aur aas-paas ke customers tak pahunch banayein. पहली listing ₹599 (पहला महीना शामिल) है। उसके बाद renewal ₹299 प्रति माह है। UPI UTR जमा करें; Admin payment verify करने के बाद दुकान LIVE होगी।</p>
-        <div className="register-benefits"><span>✨ पहली listing ₹599</span><span>📍 पहला महीना शामिल</span><span>💛 Renewal ₹299/माह</span></div>
+        <h1>Apni dukaan ko <em>MY SHOP</em> par register karein!</h1>
+        <p>Kisi bhi tarah ki dukaan register karein. Admin details check karke approve karega; approval ke baad aapka alag dashboard khulega.</p>
+        <div className="register-benefits"><span>🏪 सभी प्रकार की दुकानें</span><span>✓ Admin Approval</span><span>📲 WhatsApp Billing</span></div>
       </div>
       <div className="register-hero-art" aria-hidden="true"><span className="register-spark spark-one">✦</span><span className="register-spark spark-two">✧</span><div className="register-scoop">🍦</div><div className="register-art-caption">Your shop, more visible!</div></div>
     </section>
     <section className="register-card">
-      <div className="register-card-heading"><div><span className="register-step">01 / SHOP DETAILS</span><h2>Register your ice cream shop</h2><p>Bas kuch details bhariye — baaki hum sambhal lenge!</p></div><span className="register-card-icon">🏪</span></div>
+      <div className="register-card-heading"><div><span className="register-step">01 / SHOP DETAILS</span><h2>Register your shop</h2><p>Bas kuch details bhariye — baaki hum sambhal lenge!</p></div><span className="register-card-icon">🏪</span></div>
       {!user ? <div className="register-signin"><p>Registration shuru karne ke liye apne Google account se sign in karein.</p><button className="register-submit" onClick={() => auth && signInWithPopup(auth, googleProvider).catch((e) => setMessage(e.message))}> <span>G</span> Continue with Google</button></div> :
       checkingRegistration ? <div className="register-signin"><p>Aapki purani shop registration check ho rahi hai…</p></div> :
       existingShop ? <div className="register-signin register-existing-status">
@@ -174,7 +178,7 @@ export default function ShopRegisterPage() {
           ? "Aapki registration reject hui hai. Zaroori details sudharne ke liye edit karein ya Admin se sampark karein."
           : (existingShop.status || "pending").toLowerCase() === "inactive"
             ? "Aapki shop filhaal inactive hai. Admin se sampark karein."
-            : "Aapki shop registration save hai. Pehle ₹599 listing payment karein aur UTR submit karein; Admin payment verify karke final shop approval ke baad shop LIVE karega."}</p>
+            : "Aapki shop registration Admin ke paas review ke liye bheji gayi hai. Approval ke baad dashboard khulega."}</p>
         <div className="register-status-actions">
           <Link href="/shop#shop-profile" className="admin-primary role-link">✏️ Edit registration details</Link>
           <Link href="/shop?payment=1" className="admin-secondary role-link">Open payment & registration status →</Link>
@@ -188,22 +192,23 @@ export default function ShopRegisterPage() {
       <form className="register-form register-form-color" onSubmit={submit}>
         <div className="register-signed-in"> <span>✓</span><div><small>Signed in as</small><strong>{user.email}</strong></div></div>
         <div className="register-fields">
-          <label><span>🏷️ Shop name</span><input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sweet Scoops Ice Cream" /></label>
+          <label><span>🏷️ Shop name</span><input required value={name} onChange={(e) => setName(e.target.value)} placeholder="दुकान का नाम" /></label>
+          <label><span>🏷️ Shop category</span><select required value={category} onChange={(e) => setCategory(e.target.value)}><option>General Store</option><option>Grocery / किराना</option><option>Medical / Pharmacy</option><option>Clothing / कपड़े</option><option>Electronics</option><option>Restaurant / Hotel</option><option>Ice Cream / Dairy</option><option>Salon / Beauty</option><option>Hardware</option><option>Mobile Shop</option><option>Other</option></select></label>
           <label><span>📱 Mobile number</span><input required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Your shop contact number" /></label>
           <label><span>📍 City</span><input required value={city} onChange={(e) => setCity(e.target.value)} placeholder="Your city" /></label>
           <label className="register-field-wide"><span>🗺️ Full address</span><input required value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Shop number, area, landmark..." /></label>
-          <label className="register-field-wide"><span>💬 About your shop <small>(optional)</small></span><textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Tell customers what makes your ice cream special..." rows={3} /></label>
+          <label className="register-field-wide"><span>💬 About your shop <small>(optional)</small></span><textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="अपनी दुकान के बारे में लिखें..." rows={3} /></label>
           <div className="register-field-wide register-image-fields">
             <label><span>🖼️ Shop logo <small>(optional)</small></span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!imageBusy || busy} onChange={(e) => void chooseImage(e.target.files?.[0], "logo")} />{imageBusy === "logo" && <small>Logo compress ho raha hai…</small>}{logoUrl && <img className="register-image-preview" src={logoUrl} alt="Shop logo preview" />} {logoUrl && <button type="button" className="admin-secondary small" onClick={() => setLogoUrl("")}>Logo remove</button>}</label>
             <label><span>🌄 Shop banner <small>(optional)</small></span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!imageBusy || busy} onChange={(e) => void chooseImage(e.target.files?.[0], "banner")} />{imageBusy === "banner" && <small>Banner compress ho raha hai…</small>}{bannerUrl && <img className="register-image-preview register-banner-preview" src={bannerUrl} alt="Shop banner preview" />} {bannerUrl && <button type="button" className="admin-secondary small" onClick={() => setBannerUrl("")}>Banner remove</button>}</label>
             <small>Images automatically WebP mein compress hongi. Logo max 90 KB aur banner max 220 KB. Firebase Storage ki zaroorat nahi.</small>
           </div>
         </div>
-        <button className="register-submit" disabled={busy || !!imageBusy}>{busy ? "सेव हो रहा है…" : "Next → Payment"}</button>
-        <p className="register-approval-note">🔒 Registration के बाद ₹599 payment करें। UTR submit और Admin verification के बाद shop approval होगा; तभी दुकान LIVE होगी.</p>
+        <button className="register-submit" disabled={busy || !!imageBusy}>{busy ? "सेव हो रहा है…" : "Registration Submit करें"}</button>
+        <p className="register-approval-note">🔒 Submit करने पर जानकारी Admin Dashboard और WhatsApp पर जाएगी। Admin Approval के बाद ही Shop Dashboard खुलेगा.</p>
       </form>}
       {message && <p className="admin-success register-message" role="status">{message}</p>}
     </section>
-    <footer className="register-footer">Made with <span>♥</span> for ice cream lovers <b>🍦</b></footer>
+    <footer className="register-footer">MY SHOP · सभी दुकानों के लिए <b>🏪</b></footer>
   </main>;
 }

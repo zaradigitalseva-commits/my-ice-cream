@@ -9,7 +9,7 @@ import { auth, db, realtimeDb } from "@/lib/firebase";
 import { isAdminEmail } from "@/lib/admin";
 import { compressImageToWebP } from "@/lib/image-compression";
 
-type Shop = { id: string; name?: string; shopName?: string; status?: string; city?: string; address?: string; phone?: string; description?: string; ownerUid?: string; logoUrl?: string; bannerUrl?: string; pickupAvailable?: boolean; deliveryAvailable?: boolean; offerTitle?: string; offerDescription?: string; offerExpiresAt?: string; openingTime?: string; closingTime?: string; closedDays?: string[]; manualClosed?: boolean; shopUpiQrDataUrl?: string; deliveryFee?: number; minimumOrder?: number; initialPaymentVerified?: boolean; subscriptionStatus?: string; subscriptionExpiresAt?: { toDate?: () => Date } | Date | null };
+type Shop = { id: string; name?: string; shopName?: string; category?: string; status?: string; city?: string; address?: string; phone?: string; description?: string; ownerUid?: string; logoUrl?: string; bannerUrl?: string; pickupAvailable?: boolean; deliveryAvailable?: boolean; offerTitle?: string; offerDescription?: string; offerExpiresAt?: string; openingTime?: string; closingTime?: string; closedDays?: string[]; manualClosed?: boolean; shopUpiQrDataUrl?: string; deliveryFee?: number; minimumOrder?: number; initialPaymentVerified?: boolean; subscriptionStatus?: string; subscriptionExpiresAt?: { toDate?: () => Date } | Date | null };
 type Order = { id: string; shopName?: string; customerName?: string; customerEmail?: string; customerUid?: string; customerPhone?: string; deliveryAddress?: string; fulfillmentType?: "pickup" | "delivery"; items?: { name: string; quantity: number; price?: number }[]; total?: number; status?: string; paymentStatus?: string; createdAt?: { toDate?: () => Date } };
 type Customer = { id: string; phone: string; uid: string; name?: string; email?: string; createdAt?: { toDate?: () => Date }; registered?: boolean };
 type CustomerOrder = { id: string; orderType?: "sale" | "online"; customerName?: string; customerEmail?: string; customerUid?: string; customerPhone?: string; deliveryAddress?: string; total?: number; subtotal?: number; discount?: number; status?: string; paymentStatus?: "paid" | "unpaid" | string; createdAt?: { toDate?: () => Date }; items?: { name: string; quantity: number; price?: number }[] };
@@ -63,7 +63,7 @@ export default function ShopPage() {
   const [price, setPrice] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [productActive, setProductActive] = useState(true);
-  const [productCategory, setProductCategory] = useState("Ice cream");
+  const [productCategory, setProductCategory] = useState("General");
   const [originalPrice, setOriginalPrice] = useState("");
   const [imageBusy, setImageBusy] = useState(false);
   const [utr, setUtr] = useState("");
@@ -435,10 +435,10 @@ export default function ShopPage() {
     return groups;
   }, new Map<string, CustomerOrder[]>()).entries()).sort((a, b) => b[0].localeCompare(a[0]));
   const alreadyLiveShop = Boolean(shop && ["live", "LIVE", "Live"].includes(String(shop.status || "")));
-  const firstListingPayment = Boolean(shop && !alreadyLiveShop && shop.initialPaymentVerified !== true && !shop.subscriptionExpiresAt);
+  const firstListingPayment = false;
   const subscriptionAmount = firstListingPayment ? 599 : 299;
   const subscriptionExpiry = shop?.subscriptionExpiresAt && typeof (shop.subscriptionExpiresAt as { toDate?: () => Date }).toDate === "function" ? (shop.subscriptionExpiresAt as { toDate: () => Date }).toDate() : shop?.subscriptionExpiresAt instanceof Date ? shop.subscriptionExpiresAt : null;
-  const subscriptionPaymentDue = firstListingPayment || Boolean(subscriptionExpiry && subscriptionExpiry.getTime() <= Date.now());
+  const subscriptionPaymentDue = false;
   const subscriptionDaysRemaining = subscriptionExpiry
     ? Math.ceil((new Date(subscriptionExpiry.getFullYear(), subscriptionExpiry.getMonth(), subscriptionExpiry.getDate()).getTime() - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime()) / 86400000)
     : null;
@@ -684,7 +684,7 @@ export default function ShopPage() {
     const registrationStatus = String(shop.status || "pending").toLowerCase();
     return <main className="admin-wrap">
       <header className="admin-header">
-        <Link href="/" className="admin-brand">🍦 MY ICE CREAM <span>SHOP</span></Link>
+        <Link href="/" className="admin-brand">🏪 MY SHOP <span>BUSINESS</span></Link>
         <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
           <Link href="/" className="admin-secondary role-link">Home page</Link>
           <button className="admin-secondary" onClick={() => auth && signOut(auth)}>Sign out</button>
@@ -696,8 +696,8 @@ export default function ShopPage() {
       <section className="admin-panel">
         <p className="admin-kicker">STEP 1 · REGISTRATION</p>
         <h2>आपकी दुकान की registration सेव है</h2>
-        <p>दुकान LIVE होने के लिए पहले payment और UTR verification, फिर Admin की final approval जरूरी है।</p>
-        <p><strong>अभी की स्थिति:</strong> {registrationStatus === "rejected" ? "Registration reject हुई है। कृपया Admin से संपर्क करें।" : pendingPayment ? "आपका UTR Admin को मिल गया है। Payment verification चल रही है। दोबारा payment न करें।" : shop.initialPaymentVerified === true && subscriptionExpiry && subscriptionExpiry.getTime() > Date.now() ? "Payment verify हो गया है। अब Admin आपकी दुकान की final approval करके LIVE करेगा।" : "अगला कदम: ₹599 payment करें और receipt में मिला UTR submit करें।"}</p>
+        <p>Admin की जाँच और मंज़ूरी के बाद आपका निजी दुकान Dashboard खुलेगा।</p>
+        <p><strong>अभी की स्थिति:</strong> {registrationStatus === "rejected" ? "Registration reject हुई है। कृपया Admin से संपर्क करें।" : pendingPayment ? "आपका UTR Admin को मिल गया है। Payment verification चल रही है। दोबारा payment न करें।" : shop.initialPaymentVerified === true && subscriptionExpiry && subscriptionExpiry.getTime() > Date.now() ? "Payment verify हो गया है। अब Admin आपकी दुकान की final approval करके LIVE करेगा।" : "आपकी Registration Admin की मंज़ूरी की प्रतीक्षा में है।"}</p>
       </section>
       {subscriptionPaymentDue && !pendingPayment && registrationStatus !== "rejected" && <section className="admin-panel" id="subscription-payment" style={{border:"2px solid #f0a43a",scrollMarginTop:24}}>
         <p className="admin-kicker">STEP 2 · PAYMENT</p>
@@ -724,14 +724,14 @@ export default function ShopPage() {
     {loading ? <section className="admin-panel"><h1>Loading your shop…</h1></section> : !shop ?
       <section className="admin-panel"><h1>Register your shop</h1><p>Shopkeeper access starts with a separate shop registration. Admin approval is required before your shop is LIVE.</p><Link href="/shop/register" className="admin-primary role-link">Register Shop</Link></section> :
       <>
-        <section className="admin-heading"><div><p className="admin-kicker">SHOPKEEPER AREA</p><h1>{shop.name || shop.shopName || "My Shop"}</h1><p>{shop.city || ""} · Status: <span className={"admin-status " + (shop.status || "pending")}>{(shop.status || "pending").toLowerCase() === "live" ? "APPROVED" : (shop.status || "pending").toUpperCase()}</span></p></div></section>
+        <section className="admin-heading"><div><p className="admin-kicker">MY SHOP · SHOPKEEPER DASHBOARD</p><h1>{shop.name || shop.shopName || "My Shop"}</h1><p>{shop.city || ""} · Status: <span className={"admin-status " + (shop.status || "pending")}>{(shop.status || "pending").toLowerCase() === "live" ? "APPROVED" : (shop.status || "pending").toUpperCase()}</span></p></div></section>
         {adminNotices.length > 0 && <section className="admin-panel" aria-label="Admin की निजी Shopkeeper सूचना" style={{border:"2px solid #f0b64d",background:"linear-gradient(135deg,#fff9e8,#fff1f2)"}}><p className="admin-kicker">🔔 ADMIN NOTICE · केवल SHOPKEEPER के लिए</p><h2 style={{marginTop:0}}>दुकान के लिए जरूरी सूचना</h2>{adminNotices.map((item) => <article key={item.id} style={{padding:"12px 0",borderTop:"1px solid #f2d9a6"}}><h3 style={{margin:"0 0 6px"}}>{item.title || "Admin सूचना"}</h3><p style={{whiteSpace:"pre-wrap",margin:"0 0 6px"}}>{item.body || ""}</p><small className="admin-muted">{item.createdAt?.toDate ? item.createdAt.toDate().toLocaleString("hi-IN") : ""}</small></article>)}</section>}
 
         <section className="admin-panel" aria-live="polite">
           <p className="admin-kicker">REGISTRATION TRACKING</p>
           <h2>आपकी दुकान की स्थिति</h2>
           <p><strong className={"admin-status " + String(shop.status || "pending").toLowerCase()}>{String(shop.status || "pending").toLowerCase() === "live" ? "APPROVED · दुकान LIVE है" : String(shop.status || "pending").toUpperCase()}</strong></p>
-          {String(shop.status || "pending").toLowerCase() === "pending" && <p>{pendingPayment ? "आपका UTR मिल गया है। Admin payment verify कर रहा है। कृपया दोबारा भुगतान या UTR submit न करें।" : shop.initialPaymentVerified === true && subscriptionExpiry && subscriptionExpiry.getTime() > Date.now() ? "आपका payment verify हो चुका है। अब Admin आपकी दुकान की अंतिम जाँच करके LIVE करेगा।" : "आपकी registration सेव है। पहले UPI से payment करें और payment के बाद मिला UTR यहाँ submit करें। Admin verification और shop approval के बाद दुकान LIVE होगी।"}</p>}
+          {String(shop.status || "pending").toLowerCase() === "pending" && <p>{pendingPayment ? "आपका UTR मिल गया है। Admin payment verify कर रहा है। कृपया दोबारा भुगतान या UTR submit न करें।" : shop.initialPaymentVerified === true && subscriptionExpiry && subscriptionExpiry.getTime() > Date.now() ? "आपका payment verify हो चुका है। अब Admin आपकी दुकान की अंतिम जाँच करके LIVE करेगा।" : "आपकी Registration Admin की मंज़ूरी की प्रतीक्षा में है।"}</p>}
           {String(shop.status || "").toLowerCase() === "rejected" && <p>Registration reject हुई है। कृपया Admin से संपर्क करें और सही जानकारी अपडेट करें।</p>}
           {String(shop.status || "").toLowerCase() === "inactive" && <p>आपकी दुकान फिलहाल inactive है। दोबारा चालू करने के लिए Admin से संपर्क करें।</p>}
           {pendingPayment && <p><strong>Payment status: PENDING VERIFICATION</strong> · Admin आपके UTR की जाँच कर रहा है। कृपया दोबारा भुगतान न करें।</p>}
